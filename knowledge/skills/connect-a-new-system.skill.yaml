@@ -1,0 +1,10 @@
+displayName: "Connect a new system"
+description: "Add a connection to one external system, bind it into an environment under an alias, prove it with test-connection, then read real data through the binding — four steps in the order that makes each one falsifiable."
+category: operations
+tags:
+  - connections
+  - environments
+  - bindings
+  - onboarding
+  - operations
+status: active

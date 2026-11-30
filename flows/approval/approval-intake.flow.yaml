@@ -1,0 +1,27 @@
+description: Render an approval email and dispatch a separate approval run.
+using:
+  - zenvara/engine
+input:
+  request-title: !str
+  approver-id: !str
+  owner-email: !email
+output:
+  approval-run-id: !uuid
+steps:
+  - $letter:
+      render:
+        body: |
+          Your request "{{ title }}" was approved.
+      with:
+        title: "${request-title}"
+  - $dispatched:
+      invoke: engine.run-flow
+      with:
+        Flow: approval-decide
+        Parameters:
+          request-title: "${request-title}"
+          approver-id: "${approver-id}"
+          owner-email: "${owner-email}"
+          approval-body: "${letter.content}"
+  - return:
+      approval-run-id: "${dispatched.runId}"

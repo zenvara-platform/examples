@@ -12,6 +12,7 @@ steps:
       create: filesystem.file
       with:
         Path: "showcase/xc-payload.txt"
+        Store: cache
         Content: "cross-cloud azure->gcs showcase payload"
 
   - $azup:

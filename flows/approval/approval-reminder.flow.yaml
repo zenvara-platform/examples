@@ -1,0 +1,42 @@
+description: Scan for older approval runs still waiting on a task and remind their owners.
+using:
+  - environment/approval-mail
+  - zenvara/engine
+  - zenvara/email
+triggers:
+  - name: weekday-scan
+    type: cron
+    expression: "0 9 * * 1-5"
+    timezone: Europe/Berlin
+input:
+  minimum-age-seconds: !int 86400
+vars:
+  waiting-count: !int 0
+output:
+  waiting-count: !int
+steps:
+  - $waiting:
+      list: engine.run
+      with:
+        flow: approval-decide
+        status: suspended
+  - for-each: $row in "${waiting.data}"
+    do:
+      - $reason: "${= path(row, '$.Reason')}"
+      - $owner: "${= path(row, '$.Parameters.owner-email')}"
+      - $started: "${= path(row, '$.StartedAt')}"
+      - if: "reason IS NOT NULL AND startsWith(reason, 'awaiting-human-task:') AND owner IS NOT NULL AND started IS NOT NULL AND dateDiff(started, now(), 'seconds') >= minimum-age-seconds"
+        do:
+          - $reminded:
+              invoke: email.send
+              on: smtp
+              with:
+                From: approvals@example.com
+                To: ["${owner}"]
+                Subject: Approval still waiting
+                Body: "Approval run ${row.RunId} is still waiting for a decision."
+                IsHtml: false
+          - set:
+              waiting-count: "${= waiting-count + 1}"
+  - return:
+      waiting-count: "${waiting-count}"

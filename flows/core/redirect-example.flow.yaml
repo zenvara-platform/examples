@@ -3,6 +3,9 @@ status: active
 # Usage: GET /api/v1/live/flows/redirect-example/serve?target=https://example.com/x
 # Expected: HTTP 302 with Location: <target>, empty response body, and an
 # activity/runs/redirect-example/{id}/output.redirect sentinel on disk.
+# Only the reserved `_redirect:` / `_status:` return keys switch on redirect mode.
+# Plain `redirect:` / `status:` keys are ordinary output fields: the flow would
+# answer 200 with a JSON body instead of the redirect.
 
 version: "1.0.0"
 
@@ -10,11 +13,11 @@ input:
   target: !str https://example.com/x
   status: !int? 302
 
+# A redirect has no body, but every flow declares an output block (V1093).
 output:
-  redirect: !str
-  status: !int?
+  location: !str?
 
 steps:
   - return:
-      redirect: "${target}"
-      status: "${status}"
+      _redirect: "${target}"
+      _status: "${status}"

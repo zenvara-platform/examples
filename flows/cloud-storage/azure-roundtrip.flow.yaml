@@ -18,6 +18,7 @@ steps:
       create: filesystem.file
       with:
         Path: "showcase-azure-stage.txt"
+        Store: cache
         Content: "hello-azure-showcase"
 
   - $upload:
@@ -29,14 +30,14 @@ steps:
     on: "az"
 
   - $exists-up:
-      command: azure-blob-storage.object.exists
+      invoke: azure-blob-storage.exists
       with:
         Container: "example-container"
         Key: "showcase/up.txt"
     on: "az"
 
   - $head:
-      command: azure-blob-storage.object.head
+      invoke: azure-blob-storage.head-object
       with:
         Container: "example-container"
         Key: "showcase/up.txt"
@@ -67,14 +68,14 @@ steps:
     on: "az"
 
   - $exists-src:
-      command: azure-blob-storage.object.exists
+      invoke: azure-blob-storage.exists
       with:
         Container: "example-container"
         Key: "showcase/copy.txt"
     on: "az"
 
   - $exists-dest:
-      command: azure-blob-storage.object.exists
+      invoke: azure-blob-storage.exists
       with:
         Container: "example-archive"
         Key: "showcase/moved.txt"

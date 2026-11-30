@@ -62,7 +62,7 @@ steps:
               - "actionItems": an array of action items if any, otherwise empty array
               - "source": the sender's email address
               Respond ONLY with valid JSON, no markdown fences.
-            Prompt: "Subject: ${mail.subject}\nFrom: ${mail.from}\nDate: ${mail.date}\n\n${mail.body}"
+            Prompt: "Subject: ${mail.subject}\nFrom: ${mail.from}\nDate: ${mail.ReceivedDate}\n\n${mail.body}"
 
       - log: "Ingested knowledge from: ${mail.subject}"
 

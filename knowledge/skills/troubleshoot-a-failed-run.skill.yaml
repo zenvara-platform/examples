@@ -1,0 +1,10 @@
+displayName: "Troubleshoot a failed run"
+description: "Walk one failed flow run from its summary to its root cause — read the run, narrow to the failing action in the logs, check the binding and the definition, then change one thing and prove it."
+category: operations
+tags:
+  - runs
+  - troubleshooting
+  - flows
+  - logs
+  - operations
+status: active

@@ -1,0 +1,43 @@
+description: Wait for an assigned approval and email the owner only on approval.
+durable: true
+using:
+  - environment/approval-mail
+  - zenvara/human-task
+  - zenvara/email
+input:
+  request-title: !str
+  approver-id: !str
+  owner-email: !email
+  approval-body: !str
+  humanTaskDecision: !str?
+vars:
+  message-id: !str?
+output:
+  decision: !str?
+  message-id: !str?
+steps:
+  - $approval:
+      invoke: human-task.create
+      with:
+        Title: "${request-title}"
+        AssignTo: "${approver-id}"
+        Provider: internal
+        Board: default
+        DueInHours: 168
+        TimeoutAction: reject
+  - if: "humanTaskDecision IS NOT NULL AND lower(humanTaskDecision) = 'approved'"
+    do:
+      - $sent:
+          invoke: email.send
+          on: smtp
+          with:
+            From: approvals@example.com
+            To: ["${owner-email}"]
+            Subject: "Approved: ${request-title}"
+            Body: "${approval-body}"
+            IsHtml: false
+      - set:
+          message-id: "${sent.messageId}"
+  - return:
+      decision: "${humanTaskDecision}"
+      message-id: "${message-id}"

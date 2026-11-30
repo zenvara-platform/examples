@@ -15,6 +15,7 @@ steps:
       create: filesystem.file
       with:
         Path: "showcase-stage.txt"
+        Store: cache
         Content: "gcs showcase roundtrip payload"
 
   - $upload:

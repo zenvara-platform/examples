@@ -11,4 +11,4 @@ A small reusable transform/enrich flow invoked as a SUB-FLOW by resilient-ingest
 See [`enrich-records.flow.yaml`](./enrich-records.flow.yaml) for the full definition.
 
 
-> **Demo wiring note.** This sample calls `127.0.0.1:5000` (the local server's always-up `/health` endpoint) and a dead port `:12345` deliberately, so the flow is self-contained and runs end-to-end with zero external setup — the dead port exists purely to force the compensation/recovery path so you can watch it fire. Swap in your own service URLs for a real deployment.
+> **Demo wiring note.** This sample calls `127.0.0.1:5000` (the local server's always-up `/health` endpoint) and a dead port (port 12345) deliberately, so the flow is self-contained and runs end-to-end with zero external setup — the dead port exists purely to force the compensation/recovery path so you can watch it fire. Swap in your own service URLs for a real deployment.

@@ -1,12 +1,34 @@
 status: active
-# Index Folder Flow (Vara RAG — Story B)
-# Walks a directory under the filesystem sandbox, reads each matching text file,
-# and indexes it into the semantic vector store (knowledge.index) so it is
+# Index Folder Flow (Vara RAG — Story B; binary documents, Story C)
+# Walks a directory under the filesystem sandbox, reads each matching file, and
+# indexes it into the semantic vector store (knowledge.index) so it is
 # retrievable via knowledge.retrieve / knowledge:///search. Re-running replaces a
 # file's chunks (SourceId = path), never duplicates.
 #
 # Paths are resolved under `Filesystem.Sandbox.BasePath` — `Directory`
-# is relative to that sandbox root; the connector never escapes it.
+# is relative to that sandbox root; neither the connector nor the `convert:` step
+# escapes it (both gate host reads through the same sandbox jail).
+#
+# Formats: `.md`/`.markdown` and `.txt` and `.htm`/`.html` are read directly by
+# the filesystem connector; `.docx`, `.pdf` and `.xlsx` are routed through the
+# converter star (`convert: from: word to: markdown` / `from: pdf to: text` /
+# `from: excel to: markdown`) so a binary document indexes alongside native
+# markdown — `.docx` and `.xlsx` keep heading-aware chunking, `.pdf` is a plain
+# char-window split over its extracted text layer.
+# The **Word / PDF / Excel converter packs must be installed** for `.docx` /
+# `.pdf` / `.xlsx` — packs are install-on-demand, and without one the converter
+# resolution fails with an error naming the pack that is missing. PDF extraction
+# is text-layer only: a scanned or image-only PDF fails the step with a typed
+# validation error rather than indexing an empty document.
+#
+# `.xlsx` renders as one `Sheet > Row > Column` heading section per field, across
+# EVERY worksheet in workbook order (hidden sheets included), with each sheet's
+# first used row read as its header row — so a retrieved cell keeps its column
+# label as a citation breadcrumb. A workbook whose every sheet is empty or
+# header-only fails the step with a typed validation error rather than indexing a
+# document with nothing to find. The whole workbook is ONE source (`SourceId` =
+# the file path), so re-indexing replaces its chunks rather than accumulating
+# per-worksheet sources.
 #
 # The bound environment must provide an embedding (zenvara/knowledge) connection,
 # e.g. `ai-vector-default`. The filesystem connector is pure (no connection).
@@ -16,13 +38,23 @@ status: active
 #
 # Parameters:
 #   Directory  - sandbox-relative directory to walk (recursively)
-#   Pattern    - .NET regex matched against each path (default: markdown files)
+#   Pattern    - .NET regex matched against each path (default: every supported format)
 #   Collection - vector collection to index into (default: "files")
 
 input:
-  Directory: !str                       # Sandbox-relative directory to walk
-  Pattern: !str ".*\\.(md|markdown|txt)$"  # .NET regex over the path (NOT a glob)
-  Collection: !str files                # Target vector collection
+  Directory: !str                                  # Sandbox-relative directory to walk
+  # `(?i)` is the .NET inline case-insensitivity modifier. The LISTING filter is
+  # what admits a file at all, so `REPORT.XLSX` needs it here — the `endsWith`
+  # dispatch below is already case-insensitive and cannot repair a file that
+  # never reached it. An explicit caller-supplied `Pattern` stays the caller's
+  # own policy, case-sensitivity included.
+  Pattern: !str "(?i).*\\.(md|markdown|txt|html?|docx|pdf|xlsx)$"  # .NET regex over the path (NOT a glob)
+  Collection: !str files                           # Target vector collection
+
+vars:
+  # The per-file text handed to knowledge.index, whichever arm produced it.
+  # Assigned inside the extension dispatch below so the index step stays single.
+  content: !str ""
 
 using:
   - zenvara/filesystem
@@ -49,22 +81,57 @@ steps:
   # Read + index each file. Each list-dir entry carries its sandbox-relative Path.
   - for-each: $entry in "${listing.entries}"
     do:
-      #/V1039: file READ is entity CRUD — `read: filesystem.file`, not
-      # `invoke: filesystem.read`. The directory LIST stays on `invoke:`.
-      - $file:
-          read: filesystem.file
-          with:
-            Path: "${entry.Path}"
+      # Extension dispatch. A binary document goes through the converter star;
+      # every text format is read as-is by the filesystem connector. Every arm
+      # lands in `content`, so there is exactly one knowledge.index call.
+      # `endsWith` is case-insensitive, so `.DOCX` takes the same arm as `.docx`.
+      - switch:
+          cases:
+            "endsWith(entry.Path, '.docx')":
+              - $word:
+                  convert: "${entry.Path}"
+                  from: word
+                  to: markdown
+              - $content: "${word.items}"
+            "endsWith(entry.Path, '.pdf')":
+              - $pdf:
+                  convert: "${entry.Path}"
+                  from: pdf
+                  to: text
+              - $content: "${pdf.items}"
+            # The workbook renders to markdown through the Excel pack's own
+            # `excel -> markdown` converter — the ORIGINAL sandbox-relative path
+            # goes in, so the converter resolves the source through the same
+            # sandbox jail every other arm does.
+            "endsWith(entry.Path, '.xlsx')":
+              - $excel:
+                  convert: "${entry.Path}"
+                  from: excel
+                  to: markdown
+              - $content: "${excel.items}"
+            default:
+              #/V1039: file READ is entity CRUD — `read: filesystem.file`, not
+              # `invoke: filesystem.read`. The directory LIST stays on `invoke:`.
+              - $file:
+                  read: filesystem.file
+                  with:
+                    Path: "${entry.Path}"
+              - $content: "${file.Content}"
 
       - $index:
           invoke: knowledge.index
           with:
-            Content: "${file.Content}"
+            Content: "${content}"
             Collection: "${Collection}"
             SourceSystem: "filesystem"
             SourceId: "${entry.Path}"
             Title: "${entry.Path}"
-            IsMarkdown: true
+            # `Format` supersedes the legacy `IsMarkdown` flag. `.txt` and `.pdf`
+            # are a plain char-window split; `.htm`/`.html` is normalised to clean
+            # markdown first; everything else — `.md`/`.markdown`, and the `.docx`
+            # and `.xlsx` the arms above already converted — is markdown, so it
+            # chunks heading-aware.
+            Format: "${= endsWith(entry.Path, '.txt') || endsWith(entry.Path, '.pdf') ? 'text' : (endsWith(entry.Path, '.html') || endsWith(entry.Path, '.htm') ? 'html' : 'markdown')}"
 
       - log: "index-folder: indexed ${entry.Path} (${index.chunksIndexed} chunk(s))"
 

@@ -11,6 +11,7 @@ steps:
       create: filesystem.file
       with:
         Path: "showcase/etl-src.csv"
+        Store: cache
         Content: "id,name,score\n1,alice,90\n2,bob,75\n3,carol,88"
 
   - $up:
@@ -32,6 +33,7 @@ steps:
       read: filesystem.file
       with:
         Path: "${down.path}"
+        Store: cache
 
   - $asjson:
       convert: "${rd.content}"
@@ -42,7 +44,8 @@ steps:
       create: filesystem.file
       with:
         Path: "showcase/etl-out.json"
-        Content: "${asjson}"
+        Store: cache
+        Content: "${= toJson(asjson.items)}"
 
   - $upjson:
       create: azure-blob-storage.object
@@ -53,7 +56,7 @@ steps:
     on: "az"
 
   - $verify:
-      command: azure-blob-storage.object.head
+      invoke: azure-blob-storage.head-object
       with:
         Container: "example-container"
         Key: "showcase/etl-out.json"

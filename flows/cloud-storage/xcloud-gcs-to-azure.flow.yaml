@@ -23,7 +23,7 @@ steps:
     on: "az"
 
   - $verify:
-      command: azure-blob-storage.object.head
+      invoke: azure-blob-storage.head-object
       with:
         Container: "example-archive"
         Key: "showcase/from-gcs-seed.csv"
