@@ -1,0 +1,50 @@
+# Bind jira in the example environment to a Jira Cloud connection whose
+# service account can list the desired issues. Change TEST to your project.
+# Link each reader's personal account on that same connection.
+displayName: My open Jira issues
+using:
+  - environment/example
+  - zenvara/jira
+
+vars:
+  issues: !obj-list
+
+output:
+  _mime-type: application/json
+  _cache: { ttl: 5m }
+  my-issues: !obj-list
+
+steps:
+  - $fetch:
+      stream:
+        from:
+          list: jira.issue
+          on: jira
+          with:
+            Jql: "project = TEST AND resolution = Unresolved ORDER BY key ASC"
+            Fields: [summary, assignee]
+          result-path: data.issues
+        batch-size: 100
+      after:
+        - $batch:
+            map: "${_batch.items}"
+            compute:
+              summary: "${= fields.summary}"
+              # For Data Center use fields.assignee.name instead of accountId.
+              assignee: "${= fields.assignee.accountId}"
+            fields: [key, summary, assignee]
+      collect:
+        issues: "${batch.items}"
+  - return:
+      my-issues: "${issues}"
+
+dashboard:
+  viewer-rows:
+    - { data: my-issues, owner: assignee, on: jira }
+  cards:
+    - id: issues
+      type: table
+      data: my-issues
+      columns: [{ field: key }, { field: summary }]
+  layout:
+    - { i: issues, x: 0, y: 0, w: 12, h: 6 }

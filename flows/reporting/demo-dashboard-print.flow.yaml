@@ -1,0 +1,54 @@
+status: disabled
+displayName: Daily dashboard report
+description: Email a printed view of the latest published dashboard answer and provide the same PDF as a run download.
+using:
+  - zenvara/engine
+  - zenvara/email
+  - environment/example
+input:
+  dashboard-name: !str
+  studio-origin: !str
+  sender: !email
+  recipient: !email
+output:
+  report: !str
+  _mime-type: application/pdf
+triggers:
+  - name: daily-report
+    type: cron
+    expression: "0 8 * * *"
+    timezone: UTC
+    on: example
+    with:
+      dashboard-name: demo-dashboard
+      studio-origin: https://studio.example.test
+      sender: reports@example.test
+      recipient: reader@example.test
+steps:
+  - $dashboard:
+      invoke: engine.dashboard-report-data
+      with:
+        FlowName: "${dashboard-name}"
+        StudioOrigin: "${studio-origin}"
+  - $stylesheet:
+      render: report-styles
+  - $page:
+      render: dashboard-print
+      with:
+        report: "${dashboard.data}"
+        stylesheet: "${stylesheet.content}"
+  - $pdf:
+      convert: "${page.content}"
+      from: html
+      to: pdf
+  - invoke: email.send
+    on: mail
+    with:
+      From: "${sender}"
+      To: ["${recipient}"]
+      Subject: "Dashboard report: ${dashboard-name}"
+      Body: "${page.content}"
+      IsHtml: true
+      Attachments: ["${pdf.items.path}"]
+  - return:
+      report: "${pdf.items.path}"

@@ -1,0 +1,34 @@
+displayName: Daily operations report
+description: Render a cached HTML dashboard report with the shared card styles.
+output:
+  _mime-type: application/json
+  _cache:
+    ttl: 5m
+  report: !str
+steps:
+  - $report-step:
+      render:
+        body: |
+          <section class="tile">
+            <h2>{% autoescape %}{{ title }}{% endautoescape %}</h2>
+            <p><span class="status-light" data-tone="ok"></span> On track</p>
+            <table class="table">
+              <thead><tr><th>Measure</th><th>Count</th></tr></thead>
+              <tbody><tr><td>Open orders</td><td>{% autoescape %}{{ orders }}{% endautoescape %}</td></tr></tbody>
+            </table>
+            <p>Daily target: 75%</p>
+            <progress class="bar" value="75" max="100">75%</progress>
+          </section>
+      with:
+        title: Fulfilment & returns
+        orders: 12
+  - return:
+      report: "${report-step.content}"
+dashboard:
+  cards:
+    - id: operations-report
+      type: html
+      title: Daily operations
+      data: report
+  layout:
+    - { i: operations-report, x: 0, y: 0, w: 6, h: 4 }
